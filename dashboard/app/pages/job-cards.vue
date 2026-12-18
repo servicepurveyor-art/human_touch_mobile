@@ -2457,7 +2457,7 @@ async function generateDeliveryNotePdf(mode: 'download' | 'preview') {
           <template #header>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="text-lg font-semibold">Client Job Card Quote (PDF)</h2>
+                <h2 class="text-lg font-semibold">Client Job Card Quote - Pricing Privacy with Account Details</h2>
                 <p class="text-xs text-muted">
                   Defaults: On-Site Labor {{ formatKes(DEFAULT_QUOTE_LABOR_RATE_KES) }}/hr · Billed Transport {{ formatKes(DEFAULT_QUOTE_TRANSPORT_KES) }} · Replacement Components (KES)
                 </p>
@@ -2477,6 +2477,14 @@ async function generateDeliveryNotePdf(mode: 'download' | 'preview') {
               :title="quoteError"
               close
               @update:open="quoteError = null"
+            />
+
+            <UAlert
+              color="info"
+              variant="soft"
+              icon="i-lucide-eye-off"
+              title="Pricing Privacy with Account Details"
+              description="The client PDF hides unit rates and quantities, shows only line totals, and includes Purveyor bank and M-PESA account details."
             />
 
             <!-- 1. Customer & Asset Identity -->

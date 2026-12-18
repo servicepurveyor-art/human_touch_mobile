@@ -911,7 +911,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-h-[calc(100vh-5rem)] bg-[#0f172a] text-slate-100">
+  <div class="operations-theme min-h-[calc(100vh-5rem)] bg-[#0f172a] text-slate-100">
     <div class="flex h-[calc(100vh-5rem)] min-h-[720px] flex-col overflow-hidden lg:flex-row">
       <!-- Left Sidebar: Live Asset & Standalone Job Channels -->
       <aside class="flex w-full shrink-0 flex-col border-b border-slate-700/80 bg-[#111c31] p-4 lg:w-80 lg:border-b-0 lg:border-r">
@@ -1041,7 +1041,7 @@ onBeforeUnmount(() => {
           <div class="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="truncate text-base font-bold text-white">
+                <h2 class="truncate text-base font-bold text-highlighted">
                   {{ formatChannelHandle(activeChannel) }}
                 </h2>
                 <UBadge
@@ -1458,14 +1458,14 @@ onBeforeUnmount(() => {
         <div class="flex border-b border-slate-700/80 p-2">
           <button
             class="flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition"
-            :class="drawerTab === 'health' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'"
+            :class="drawerTab === 'health' ? 'bg-slate-700 text-highlighted' : 'text-slate-400 hover:text-slate-200'"
             @click="drawerTab = 'health'"
           >
             Asset Health
           </button>
           <button
             class="flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition"
-            :class="drawerTab === 'attachments' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'"
+            :class="drawerTab === 'attachments' ? 'bg-slate-700 text-highlighted' : 'text-slate-400 hover:text-slate-200'"
             @click="drawerTab = 'attachments'"
           >
             Attachments ({{ attachments.length }})

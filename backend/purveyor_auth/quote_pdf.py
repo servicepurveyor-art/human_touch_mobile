@@ -485,6 +485,7 @@ _SLATE_DARK = (0.118, 0.161, 0.231)  # #1E293B
 _SLATE_MUTED = (0.392, 0.455, 0.545)  # #64748B
 _TEXT_DARK = (0.059, 0.090, 0.165)
 _CYAN = (0.024, 0.714, 0.831)      # #06B6D4
+_GREEN = (0.055, 0.545, 0.278)     # #0E8B47
 _BG_LIGHT = (0.973, 0.980, 0.988)  # #F8FAFC
 _BORDER = (0.796, 0.835, 0.882)    # #CBD5E1
 _WHITE = (1.0, 1.0, 1.0)
@@ -505,12 +506,10 @@ def render_job_card_quote_pdf(
 
     canvas = _PdfCanvas()
 
-    # Column layout for itemized table
+    # Column layout for itemized table (pricing privacy: no quantity/unit-rate columns)
     col_cat_x = MARGIN_L + 8
-    col_desc_x = MARGIN_L + 104
-    col_desc_w = 198.0
-    col_qty_r = MARGIN_L + 356
-    col_rate_r = MARGIN_L + 432
+    col_desc_x = MARGIN_L + 150
+    col_desc_w = 300.0
     col_amt_r = MARGIN_L + CONTENT_W - 8
 
     def draw_header_banner(continued: bool = False) -> float:
@@ -572,10 +571,8 @@ def render_job_card_quote_pdf(
     def draw_table_header(y: float) -> float:
         row_h = 24.0
         canvas.fill_rect(MARGIN_L, y, CONTENT_W, row_h, _SLATE_DARK)
-        canvas.text(col_cat_x, y + 7, "CATEGORY", size=8.5, bold=True, rgb=_WHITE)
+        canvas.text(col_cat_x, y + 7, "JOB TYPE", size=8.5, bold=True, rgb=_WHITE)
         canvas.text(col_desc_x, y + 7, "DESCRIPTION", size=8.5, bold=True, rgb=_WHITE)
-        canvas.text(col_qty_r, y + 7, "QTY / HRS", size=8.5, bold=True, rgb=_WHITE, align="right")
-        canvas.text(col_rate_r, y + 7, "UNIT RATE", size=8.5, bold=True, rgb=_WHITE, align="right")
         canvas.text(col_amt_r, y + 7, "AMOUNT (KES)", size=8.5, bold=True, rgb=_WHITE, align="right")
         return y + row_h
 
@@ -623,9 +620,11 @@ def render_job_card_quote_pdf(
     if req.asset_id and req.asset_id.strip() and req.asset_id.strip() != asset_display:
         canvas.text(right_x + 12, ay + 2, f"Asset ID: {req.asset_id.strip()}", size=8.5, rgb=_SLATE_MUTED)
         ay += 11
-    job_meta = req.job_type.strip() or "Field Service"
-    if req.job_card_no and req.job_card_no.strip():
-        job_meta = f"Job Card: {req.job_card_no.strip()} | {job_meta}"
+    job_meta = (
+        f"Job Card: {req.job_card_no.strip()}"
+        if req.job_card_no and req.job_card_no.strip()
+        else req.job_type.strip() or "Field Service"
+    )
     for jl in _wrap_text(job_meta, half_w - 22, 8.5)[:2]:
         canvas.text(right_x + 12, ay + 2, jl, size=8.5, rgb=_SLATE_MUTED)
         ay += 11
@@ -640,19 +639,12 @@ def render_job_card_quote_pdf(
     # Build table rows
     table_rows: list[dict[str, str]] = []
 
-    # 1. On-Site Labor Rate
-    labor_desc = "On-Site Field Engineering & Technical Labor"
-    if req.technician_count > 1 or abs(req.technician_multiplier - 1.0) > 1e-6:
-        labor_desc += f" ({req.technician_count} tech(s), {req.technician_multiplier:g}x)"
-    qty_labor_str = f"{_fmt_qty(req.estimated_labor_hours)} hr(s)"
-    if req.technician_count > 1:
-        qty_labor_str += f" x{req.technician_count}"
+    # 1. On-Site Labor
+    job_type = req.job_type.strip() or "Field Service"
     table_rows.append(
         {
-            "category": "On-Site Labor",
-            "description": labor_desc,
-            "qty": qty_labor_str,
-            "rate": _fmt_kes(req.on_site_labor_rate_kes),
+            "category": job_type,
+            "description": "On-Site Labor",
             "amount": _fmt_kes(summary["labor_total"]),
         }
     )
@@ -664,8 +656,6 @@ def render_job_card_quote_pdf(
         {
             "category": "Billed Transport",
             "description": transport_desc,
-            "qty": "1 Trip",
-            "rate": _fmt_kes(req.billed_transport_kes),
             "amount": _fmt_kes(summary["transport_total"]),
         }
     )
@@ -681,8 +671,6 @@ def render_job_card_quote_pdf(
             {
                 "category": "Replacement Part",
                 "description": desc,
-                "qty": f"{_fmt_qty(comp['qty'])} {comp['uom']}",
-                "rate": _fmt_kes(comp["unit_price_kes"]),
                 "amount": _fmt_kes(comp["line_total"]),
             }
         )
@@ -693,8 +681,6 @@ def render_job_card_quote_pdf(
             {
                 "category": "Service Task",
                 "description": work["description"],
-                "qty": _fmt_qty(work["qty"]),
-                "rate": _fmt_kes(work["unit_rate_kes"]),
                 "amount": _fmt_kes(work["line_total"]),
             }
         )
@@ -718,15 +704,14 @@ def render_job_card_quote_pdf(
         for dl in desc_lines:
             canvas.text(col_desc_x, dy, dl, size=9.0, rgb=_TEXT_DARK)
             dy += 12.0
-        canvas.text(col_qty_r, y + 7, row["qty"], size=8.5, rgb=_TEXT_DARK, align="right")
-        canvas.text(col_rate_r, y + 7, row["rate"], size=8.5, rgb=_TEXT_DARK, align="right")
-        canvas.text(col_amt_r, y + 7, row["amount"], size=9.0, bold=True, rgb=_TEXT_DARK, align="right")
+        if row["amount"] != _fmt_kes(0.0):
+            canvas.text(col_amt_r, y + 7, row["amount"], size=9.0, bold=True, rgb=_TEXT_DARK, align="right")
 
         y += row_h
         canvas.line(MARGIN_L, y, PAGE_W - MARGIN_R, y, _BORDER, line_width=0.5)
 
     # Ensure summary & signature fit on current page
-    summary_needed_h = 215.0 + (20.0 if summary["vat_rate_pct"] > 0 else 0.0)
+    summary_needed_h = 255.0
     if y + summary_needed_h > PAGE_H - 50.0:
         canvas.new_page()
         y = draw_header_banner(continued=True)
@@ -761,15 +746,10 @@ def render_job_card_quote_pdf(
 
     # Right: Summary Card
     summary_lines: list[tuple[str, str]] = [
-        ("On-Site Labor", _fmt_kes(summary["labor_total"])),
-        ("Billed Transport", _fmt_kes(summary["transport_total"])),
-        ("Replacement Components", _fmt_kes(summary["components_total"])),
+        ("Subtotal", _fmt_kes(summary["subtotal"])),
+        ("Tax", _fmt_kes(summary["vat_amount"])),
+        ("Discount", _fmt_kes(0.0)),
     ]
-    if summary["work_items_total"] > 0:
-        summary_lines.append(("Service / Work Items", _fmt_kes(summary["work_items_total"])))
-    summary_lines.append(("Subtotal", _fmt_kes(summary["subtotal"])))
-    if summary["vat_rate_pct"] > 0:
-        summary_lines.append((f"VAT ({summary['vat_rate_pct']:g}%)", _fmt_kes(summary["vat_amount"])))
 
     box_body_h = len(summary_lines) * 18.0 + 14.0
     total_bar_h = 30.0
@@ -799,7 +779,30 @@ def render_job_card_quote_pdf(
         align="right",
     )
 
-    y = max(ny, bar_y + total_bar_h) + 26.0
+    # --- Bank / M-PESA Account Details (client-facing) ---
+    account_y = max(ny, bar_y + total_bar_h) + 18.0
+    account_h = 52.0
+    canvas.fill_rect(MARGIN_L, account_y, CONTENT_W, account_h, _CYAN_LIGHT)
+    canvas.stroke_rect(MARGIN_L, account_y, CONTENT_W, account_h, _BORDER, line_width=0.75)
+    canvas.text(MARGIN_L + 12, account_y + 8, "Bank Details:", size=8.5, bold=True, rgb=_NAVY)
+    canvas.text(
+        MARGIN_L + 12,
+        account_y + 23,
+        "PURVEYOR (K) LTD | A/C NO. 01192945451300 | COOPERATIVE BANK | DOHNHOLM BRANCH",
+        size=7.5,
+        bold=True,
+        rgb=_TEXT_DARK,
+    )
+    canvas.text(
+        MARGIN_L + 12,
+        account_y + 38,
+        "LIPA NA m-pesa UW'S PAYBILL 523000 ACCOUNT NUMBER 44557#",
+        size=8.0,
+        bold=True,
+        rgb=_GREEN,
+    )
+
+    y = account_y + account_h + 18.0
 
     # --- Client Approval & Signature Strip ---
     sig_box_h = 64.0
@@ -811,9 +814,11 @@ def render_job_card_quote_pdf(
     canvas.stroke_rect(MARGIN_L, y, CONTENT_W, sig_box_h, _BORDER, line_width=0.75)
     canvas.text(MARGIN_L + 12, y + 8, f"CLIENT APPROVAL - {customer_display.upper()}", size=8.5, bold=True, rgb=_NAVY)
 
-    col_w = (CONTENT_W - 44.0) / 3.0
+    col_w = (CONTENT_W - 44.0) / 4.0
     line_y = y + 40.0
-    for idx, sig_label in enumerate(["Authorized Name & Title", "Client Signature / Stamp", "Date"]):
+    for idx, sig_label in enumerate(
+        ["Authorized Name & Title", "Client Signature / Stamp", "Date", "LPO Number"]
+    ):
         sx = MARGIN_L + 12.0 + idx * (col_w + 10.0)
         canvas.line(sx, line_y, sx + col_w, line_y, _SLATE_MUTED, line_width=0.7)
         canvas.text(sx, line_y + 5, sig_label, size=7.5, rgb=_SLATE_MUTED)

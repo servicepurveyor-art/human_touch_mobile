@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import devartist.art.human_touch.R
+
 
 /**
  * Purveyor Service Assistant visual theme tokens extracted from the Asset Channels Figma design.
@@ -110,7 +110,7 @@ private val PurveyorLightColorScheme = lightColorScheme(
  */
 val PurveyorFontFamily: FontFamily = FontFamily(
     Font(
-        resId = R.font.montserrat_regular,
+        resId = Res.font.montserrat_regular,
         weight = FontWeight.Normal,
         loadingStrategy = FontLoadingStrategy.Async,
     ),

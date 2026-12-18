@@ -40,6 +40,7 @@ def test_quote_pdf_uses_defaults_and_embeds_customer_and_asset_name(tmp_path: Pa
             "customer_name": "Highlands Dairy Ltd",
             "asset_name": "Industrial RO Plant 2000 LPH",
             "site_location": "Limuru Bottling Plant",
+            "job_type": "Quarterly Preventive Service",
             "replacement_components": [
                 {
                     "item_code": "PART-PP-5M",
@@ -76,6 +77,13 @@ def test_quote_pdf_uses_defaults_and_embeds_customer_and_asset_name(tmp_path: Pa
     assert b"KES 3,000.00" in pdf_bytes
     assert b"RO Membrane 4040 High-Rejection" in pdf_bytes
     assert b"KES 38,600.00" in pdf_bytes
+    assert b"JOB TYPE" in pdf_bytes
+    assert b"Quarterly Preventive Service" in pdf_bytes
+    assert b"On-Site Labor" in pdf_bytes
+    assert b"UNIT RATE" not in pdf_bytes
+    assert b"QTY / HRS" not in pdf_bytes
+    assert b"01192945451300" in pdf_bytes
+    assert b"44557" in pdf_bytes
 
 
 def test_quote_pdf_inline_and_vat_calculation(tmp_path: Path) -> None:
@@ -106,8 +114,32 @@ def test_quote_pdf_inline_and_vat_calculation(tmp_path: Path) -> None:
     assert resp.headers["content-disposition"].startswith("inline;")
     # Subtotal = 8000 + 2500 + 6500 = 17000; VAT 16% = 2720; Grand total = 19720.00
     assert resp.headers["x-quote-total-kes"] == "19720.00"
-    assert b"VAT \\(16%\\)" in resp.content
+    assert b"Tax" in resp.content
+    assert b"Discount" in resp.content
     assert b"KES 19,720.00" in resp.content
+
+
+def test_quote_pdf_privacy_omits_zero_line_amounts() -> None:
+    req = JobCardQuotePdfRequest(
+        customer_name="Highlands Dairy Ltd",
+        asset_name="Commercial RO Bottling Plant 1000 LPH",
+        job_type="Quarterly Preventive Service",
+        on_site_labor_rate_kes=3500.0,
+        estimated_labor_hours=7.4,
+        billed_transport_kes=0.0,
+        replacement_components=[
+            QuoteReplacementComponentPayload(
+                item_code="PART-UV-55W",
+                item_name="UV-C Sterilizer Lamp 55W",
+                qty=1,
+                unit_price_kes=0.0,
+            )
+        ],
+    )
+
+    pdf_bytes, _ = render_job_card_quote_pdf(req)
+
+    assert pdf_bytes.count(b"KES 0.00") == 2
 
 
 def test_quote_pdf_from_saved_job_card_get_endpoint(tmp_path: Path) -> None:
